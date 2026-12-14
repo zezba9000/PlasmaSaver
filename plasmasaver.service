@@ -1,0 +1,18 @@
+[Unit]
+Description=PlasmaSaver Wayland idle watcher
+PartOf=graphical-session.target
+After=plasma-core.target plasma-powerdevil.service
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+Type=exec
+Environment=SDL_VIDEO_DRIVER=wayland
+Environment=PLASMASAVER_IDLE_SECONDS=180
+ExecStart=%h/.local/libexec/plasmasaver-watch ${PLASMASAVER_IDLE_SECONDS} %h/.local/bin/plasmasaver
+Restart=on-failure
+RestartSec=10
+RestartPreventExitStatus=2
+TimeoutStopSec=5
+
+[Install]
+WantedBy=plasma-workspace.target
