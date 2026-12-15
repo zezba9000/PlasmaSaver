@@ -1,5 +1,7 @@
 # PlasmaSaver
 
+<img src="control-center.png" alt="PlasmaSaver Control Center showing Plasma, Toaster and Maze" width="426">
+
 Three standalone SDL3 screensavers and a Control Center for KDE Plasma 6
 on Wayland. All are written in C and use SDL's portable renderer. Each
 saver opens a fullscreen window and caps animation at 60 FPS.
