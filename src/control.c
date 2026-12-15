@@ -138,10 +138,14 @@ static void SDLCALL chosen(void *data, const char *const *files, int filter)
         SDL_free(ev.user.data1);
 }
 
-static void change_seconds(struct panel *p, int seconds)
+static void change_value(struct panel *p, enum action field, int value)
 {
-    p->settings.seconds = SDL_clamp(seconds, 0, MAX_SECONDS);
-    p->settings.override_seconds = true;
+    if (field == FPS) {
+        p->settings.max_fps = SDL_clamp(value, 0, FPS_LIMIT);
+    } else {
+        p->settings.seconds = SDL_clamp(value, 0, MAX_SECONDS);
+        p->settings.override_seconds = true;
+    }
     p->replace = false;
     p->status = NULL;
 }
@@ -163,11 +167,18 @@ static void activate(struct panel *p, enum action a)
         p->status = NULL;
         break;
     case LESS: case MORE:
-        change_seconds(p, p->settings.seconds + (a == MORE ? 1 : -1));
+        change_value(p, SECONDS, p->settings.seconds + (a == MORE ? 1 : -1));
         break;
-    case SECONDS:
+    case FPS_LESS: case FPS_MORE:
+        change_value(p, FPS, p->settings.max_fps + (a == FPS_MORE ? 1 : -1));
+        break;
+    case AUTO_FPS:
+        change_value(p, FPS, 0);
+        p->focus = FPS;
+        break;
+    case SECONDS: case FPS:
         p->replace = true;
-        p->focus = SECONDS;
+        p->focus = a;
         break;
     case PREVIEW: case APPLY: {
         char path[PATH_MAX];
@@ -178,7 +189,13 @@ static void activate(struct panel *p, enum action a)
             p->status = save_settings(&p->settings) ? update_service(&p->settings) :
                                                       "Could not save settings.";
         } else if (!preview) {
-            const char *args[] = {path, NULL};
+            char fps[16];
+            const char *args[] = {path, NULL, NULL, NULL};
+            if (p->selected < BUILTINS) {
+                snprintf(fps, sizeof fps, "%d", p->settings.max_fps);
+                args[1] = "--max-fps";
+                args[2] = fps;
+            }
             preview = SDL_CreateProcess(args, false);
             p->status = preview ? NULL : "Could not start this saver.";
         }
@@ -217,25 +234,26 @@ static bool keypress(struct panel *p, SDL_KeyboardEvent key)
         do {
             p->focus = (p->focus + step + ACTIONS) % ACTIONS;
         } while (!available(p, p->focus));
-        p->replace = p->focus == SECONDS;
+        p->replace = p->focus == SECONDS || p->focus == FPS;
     } else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) {
         if (!key.repeat)
-            activate(p, !p->focus || p->focus == SECONDS ? APPLY : p->focus);
+            activate(p, !p->focus || p->focus == SECONDS || p->focus == FPS ? APPLY : p->focus);
     } else if (!p->modal && (k == SDLK_LEFT || k == SDLK_RIGHT)) {
         select_card(p, SDL_clamp(p->selected + (k == SDLK_RIGHT ? 1 : -1), 0, p->count - 1));
         p->focus = FIRST + p->selected - p->first;
-    } else if (!p->modal && p->focus == SECONDS) {
-        int n = p->replace ? 0 : p->settings.seconds;
+    } else if (!p->modal && (p->focus == SECONDS || p->focus == FPS)) {
+        int value = p->focus == FPS ? p->settings.max_fps : p->settings.seconds;
+        int n = p->replace ? 0 : value;
         if (k >= SDLK_KP_1 && k <= SDLK_KP_9)
             k = SDLK_1 + k - SDLK_KP_1;
         if (k == SDLK_KP_0)
             k = SDLK_0;
         if (k >= SDLK_0 && k <= SDLK_9)
-            change_seconds(p, n * 10 + (int)(k - SDLK_0));
+            change_value(p, p->focus, n * 10 + (int)(k - SDLK_0));
         else if (k == SDLK_BACKSPACE || k == SDLK_DELETE)
-            change_seconds(p, n / 10);
+            change_value(p, p->focus, n / 10);
         else if (k == SDLK_UP || k == SDLK_DOWN)
-            change_seconds(p, p->settings.seconds + (k == SDLK_UP ? 1 : -1));
+            change_value(p, p->focus, value + (k == SDLK_UP ? 1 : -1));
         else if (k == SDLK_A && key.mod & SDL_KMOD_CTRL)
             p->replace = true;
     }

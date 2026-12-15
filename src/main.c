@@ -1,3 +1,5 @@
+#define _POSIX_C_SOURCE 200809L
+#include "config.h"
 #include "effect.h"
 
 #include <stdio.h>
@@ -30,15 +32,25 @@ static bool dismissed(Uint64 start)
 
 int main(int argc, char **argv)
 {
-    bool preview = argc == 2 && strcmp(argv[1], "--preview") == 0;
-    if (argc != 1 && !preview) {
-        fprintf(stderr, "Usage: %s [--preview]\n", argv[0]);
+    bool preview = argc > 1 && strcmp(argv[1], "--preview") == 0;
+    int arg = preview ? 2 : 1;
+    int max_fps;
+    if (argc == arg) {
+        struct settings settings;
+        max_fps = load_settings(&settings, "180") ? settings.max_fps : 0;
+    } else if (argc == arg + 2 && strcmp(argv[arg], "--max-fps") == 0) {
+        max_fps = parse_max_fps(argv[arg + 1]);
+        if (max_fps < 0)
+            return 2;
+    } else {
+        fprintf(stderr, "Usage: %s [--preview] [--max-fps N]\n", argv[0]);
         return 2;
     }
 
     // SDL would otherwise inhibit the idle notification that launched us,
     // as well as Plasma's own screen lock and display power management.
     SDL_SetHintWithPriority(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1", SDL_HINT_OVERRIDE);
+    SDL_SetHintWithPriority(SDL_HINT_RENDER_VSYNC, "1", SDL_HINT_OVERRIDE);
     // The watcher must be able to dismiss us even if the compositor has
     // stopped delivering frames to a hidden or locked surface.
     SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
@@ -54,21 +66,38 @@ int main(int argc, char **argv)
         goto done;
     if (!preview)
         SDL_HideCursor();
-    SDL_SetRenderVSync(renderer, 1);
+    if (!SDL_SetRenderVSync(renderer, 1))
+        goto done;
     texture = effect_create(renderer);
     if (!texture)
         goto done;
 
     Uint64 start = SDL_GetTicksNS();
+    const Uint64 interval = max_fps ? SDL_NS_PER_SECOND / max_fps : 0;
+    Uint64 next = start;
     double phase = SDL_randf() * 1000;
     while (!dismissed(start)) {
         Uint64 now = SDL_GetTicksNS();
+        // Count time spent rendering and waiting for VSync toward the cap.
+        // Wake on input even when the requested frame interval is very long.
+        if (now < next) {
+            Uint64 remaining = next - now;
+            if (remaining >= SDL_NS_PER_MS)
+                SDL_WaitEventTimeout(NULL, (Sint32)(remaining / SDL_NS_PER_MS));
+            else
+                SDL_DelayNS(remaining);
+            continue;
+        }
+        // Some compositors accept VSync but queue frames faster than scanout.
+        // Follow the current output's cadence without adding a full delay
+        // after a blocking present. The user's cap may only slow it down.
+        const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
+        Uint64 refresh = mode && mode->refresh_rate > 0
+                       ? (Uint64)(SDL_NS_PER_SECOND / (double)mode->refresh_rate) : 0;
+        next = SDL_max(next + refresh, now + interval);
         double seconds = (double)(now - start) / SDL_NS_PER_SECOND;
         if (!effect_draw(renderer, texture, phase + seconds) || !SDL_RenderPresent(renderer))
             goto done;
-        Uint64 elapsed = SDL_GetTicksNS() - now;
-        if (elapsed < SDL_NS_PER_SECOND / 60)
-            SDL_DelayNS(SDL_NS_PER_SECOND / 60 - elapsed);
     }
     status = 0;
 

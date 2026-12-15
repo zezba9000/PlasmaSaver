@@ -20,6 +20,7 @@ int main(int argc, char **argv)
     const char *base = "/usr/bin/plasmasaver";
     assert(load_settings(&s, "180"));
     assert(s.enabled && s.seconds == 180 && !strcmp(s.saver, "Plasma"));
+    assert(s.max_fps == 0);
     for (int i = 0; i < BUILTINS; ++i) {
         assert(!remove_saver(builtin_names[i]));
         assert(!custom_name(builtin_names[i]));
@@ -47,9 +48,14 @@ int main(int argc, char **argv)
     s.enabled = false;
     s.override_seconds = true;
     s.seconds = 5;
+    s.max_fps = 30;
     assert(save_settings(&s));
+    s.max_fps = 0;
     assert(load_settings(&s, "180"));
-    assert(!s.enabled && s.seconds == 5 && !strcmp(s.saver, id));
+    assert(!s.enabled && s.seconds == 5 && s.max_fps == 30 && !strcmp(s.saver, id));
+    s.max_fps = 0;
+    assert(save_settings(&s));
+    assert(load_settings(&s, "180") && s.max_fps == 0);
     assert(remove_saver(id));
     assert(!saver_path(path, base, id));
     assert(!access(source, X_OK));

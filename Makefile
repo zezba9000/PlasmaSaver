@@ -28,7 +28,7 @@ build/idle.c: $(wildcard $(IDLE_XML)) | build
 build/plasmasaver: src/flurry.c
 build/plasmasaver-toaster: src/toaster.c
 build/plasmasaver-maze: src/maze.c
-build/plasmasaver build/plasmasaver-toaster build/plasmasaver-maze: src/main.c src/effect.h VERSION | build
+build/plasmasaver build/plasmasaver-toaster build/plasmasaver-maze: src/main.c src/effect.h src/config.c src/config.h VERSION | build
 	$(CC) $(APP_FLAGS) $(filter %.c,$^) $(LDFLAGS) $(SDL_FLAGS) -o $@
 
 build/PlasmaSaver-ControlCenter: src/control.c src/ui.c src/ui.h $(SETTINGS) VERSION | build $(ART)

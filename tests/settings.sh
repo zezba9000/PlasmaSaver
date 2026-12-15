@@ -38,6 +38,14 @@ expect 1 180
 expect 0 5
 printf '[General]\nEnable=unknown\n' > "$file"
 expect 2 180
+for fps in 0 1 60 144 1000; do
+    printf '[General]\nEnable=false\nMaxFPS=%s\n' "$fps" > "$file"
+    expect 0 180
+done
+for fps in -1 1001 30fps 1.5 ''; do
+    printf '[General]\nEnable=false\nMaxFPS=%s\n' "$fps" > "$file"
+    expect 2 180
+done
 unset XDG_CONFIG_HOME
 mkdir -p "$HOME/.config/plasmasaver"
 printf '[General]\nEnable = false\n' > "$HOME/.config/plasmasaver/config.ini"

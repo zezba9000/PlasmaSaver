@@ -24,9 +24,12 @@ static const SDL_Rect rects[ACTIONS] = {
     [ENABLE] = {28, 307, 796, 74},
     [LESS] = {588, 397, 38, 40}, [SECONDS] = {626, 397, 138, 40},
     [MORE] = {764, 397, 38, 40},
-    [PREVIEW] = {28, 482, 134, 44}, [REMOVE] = {174, 482, 112, 44},
-    [APPLY] = {684, 482, 140, 44},
-    [CANCEL] = {418, 331, 104, 40}, [CONFIRM] = {534, 331, 112, 40}
+    [AUTO_FPS] = {500, 471, 76, 40},
+    [FPS_LESS] = {588, 471, 38, 40}, [FPS] = {626, 471, 138, 40},
+    [FPS_MORE] = {764, 471, 38, 40},
+    [PREVIEW] = {28, 556, 134, 44}, [REMOVE] = {174, 556, 112, 44},
+    [APPLY] = {684, 556, 140, 44},
+    [CANCEL] = {418, 368, 104, 40}, [CONFIRM] = {534, 368, 112, 40}
 };
 
 bool available(const struct panel *p, enum action a)
@@ -40,6 +43,9 @@ bool available(const struct panel *p, enum action a)
     case NEXT: return p->first + VISIBLE < p->count;
     case LESS: return p->settings.seconds > 0;
     case MORE: return p->settings.seconds < MAX_SECONDS;
+    case AUTO_FPS: case FPS_LESS: return p->selected < BUILTINS && p->settings.max_fps > 0;
+    case FPS: return p->selected < BUILTINS;
+    case FPS_MORE: return p->selected < BUILTINS && p->settings.max_fps < FPS_LIMIT;
     case REMOVE: return p->selected >= BUILTINS;
     case CANCEL: case CONFIRM: return false;
     default: return true;
@@ -220,14 +226,41 @@ static void card(const struct panel *p, int slot)
     }
 }
 
+static void stepper(const struct panel *p, enum action field, int value, const char *unit)
+{
+    int y = rects[field].y + 20;
+    bool automatic = field == FPS && !value;
+    box(588, y-20, 214, 40, 9, p->focus == field ? MINT : 0x3e475d);
+    box(589, y-19, 212, 38, 8, BG);
+    box(625, y-19, 1, 38, 0, EDGE);
+    box(764, y-19, 1, 38, 0, EDGE);
+    char text[16];
+    snprintf(text, sizeof text, "%d", value);
+    int center = automatic ? 695 : 666;
+    if (p->focus == field && p->replace)
+        box(center-36, y-14, 72, 28, 5, 0x26515d);
+    label(automatic ? "Auto" : text, center, y, 16, automatic ? MINT : WHITE, true, true, 76);
+    if (!automatic)
+        label(unit, 731, y, 14, MUTED, false, true, 52);
+    for (int i = 0; i < 2; ++i) {
+        enum action a = field == FPS ? (i ? FPS_MORE : FPS_LESS) : (i ? MORE : LESS);
+        int c = !available(p, a) ? EDGE : p->hover == a || p->focus == a ? MINT : WHITE;
+        int x = i ? 783 : 607;
+        line(x-6, y, x+6, y, c);
+        if (i)
+            line(x, y-6, x, y+6, c);
+    }
+}
+
 static void options(const struct panel *p)
 {
     bool enabled = p->settings.enabled;
     bool hot = p->hover == ENABLE || p->focus == ENABLE;
-    box(28, 307, 796, 148, 15, EDGE);
-    box(29, 308, 794, 146, 14, PANEL);
+    box(28, 307, 796, 222, 15, EDGE);
+    box(29, 308, 794, 220, 14, PANEL);
     box(50, 380, 752, 1, 0, EDGE);
-    // Moon and clock
+    box(50, 454, 752, 1, 0, EDGE);
+    // Moon, clock and display
     dot(63, 344, 11, LILAC);
     dot(68, 339, 10, PANEL);
     dot(71, 338, 2, LILAC);
@@ -235,6 +268,10 @@ static void options(const struct panel *p)
     dot(63, 417, 9, PANEL);
     line(63, 411, 63, 417, LILAC);
     line(63, 417, 68, 420, LILAC);
+    box(51, 481, 24, 17, 4, LILAC);
+    box(53, 483, 20, 13, 2, PANEL);
+    box(62, 498, 2, 3, 0, LILAC);
+    box(56, 501, 14, 2, 1, LILAC);
     label("Enable screensaver", 95, 333, 16, WHITE, true, false, 440);
     label("Start automatically when the desktop is idle", 95, 355, 14, MUTED, false, false, 520);
     box(751, 330, 51, 28, 14, enabled ? MINT : hot ? 0x758099 : 0x485166);
@@ -245,22 +282,17 @@ static void options(const struct panel *p)
     snprintf(time, sizeof time, "%d min %d sec of inactivity", n/60, n%60);
     label(n <= 5 ? "Disabled at 5 seconds or less" : time,
           95, 428, 14, n <= 5 ? 0xffc277 : MUTED, false, false, 460);
-    box(588, 397, 214, 40, 9, p->focus == SECONDS ? MINT : 0x3e475d);
-    box(589, 398, 212, 38, 8, BG);
-    box(625, 398, 1, 38, 0, EDGE);
-    box(764, 398, 1, 38, 0, EDGE);
-    snprintf(time, sizeof time, "%d", n);
-    if (p->focus == SECONDS && p->replace)
-        box(630, 403, 72, 28, 5, 0x26515d);
-    label(time, 666, 417, 16, WHITE, true, true, 76);
-    label("sec", 731, 417, 14, MUTED, false, true, 52);
-    for (int i = 0; i < 2; ++i) {
-        enum action a = i ? MORE : LESS;
-        int c = !available(p, a) ? EDGE : p->hover == a || p->focus == a ? MINT : WHITE;
-        int x = i ? 783 : 607;
-        line(x-6, 417, x+6, 417, c);
-        if (i)
-            line(x, 411, x, 423, c);
+    stepper(p, SECONDS, n, "sec");
+    bool builtin = p->selected < BUILTINS;
+    label("Max FPS", 95, 480, 16, builtin ? WHITE : MUTED, true, false, 400);
+    const char *hint = !builtin ? "Custom savers control their own frame rate" :
+                       p->settings.max_fps ? "VSync stays on for all built-in savers" :
+                       "Syncs with the display refresh rate (VSync)";
+    label(hint, 95, 502, 14, MUTED, false, false, 400);
+    if (builtin) {
+        if (p->settings.max_fps)
+            button(p, AUTO_FPS, "Auto", MINT, 0);
+        stepper(p, FPS, p->settings.max_fps, "FPS");
     }
 }
 
@@ -270,17 +302,17 @@ static void modal(const struct panel *p)
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(r, 4, 6, 12, 180);
     SDL_RenderFillRect(r, NULL);
-    box(180, 160, 492, 236, 18, EDGE);
-    box(181, 161, 490, 234, 17, PANEL);
+    box(180, 197, 492, 236, 18, EDGE);
+    box(181, 198, 490, 234, 17, PANEL);
     label(add ? "Install this screensaver?" : "Remove this screensaver?",
-          206, 198, 21, WHITE, true, false, 440);
+          206, 235, 21, WHITE, true, false, 440);
     const char *name = add ? SDL_strrchr(p->source, '/') : NULL;
     label(add ? (name ? name+1 : p->source) : p->ids[p->selected]+strlen(CUSTOM),
-          206, 238, 16, MINT, true, false, 440);
+          206, 275, 16, MINT, true, false, 440);
     label(add ? "Only install programs you trust. This executable" : "Only the installed copy will be removed.",
-          206, 274, 15, MUTED, false, false, 440);
+          206, 311, 15, MUTED, false, false, 440);
     label(add ? "will run as your user when selected." : "If it is active, Plasma will take its place.",
-          206, 296, 15, MUTED, false, false, 440);
+          206, 333, 15, MUTED, false, false, 440);
     button(p, CANCEL, "Cancel", WHITE, 0);
     button(p, CONFIRM, add ? "Install" : "Remove", add ? MINT : DANGER, 0);
 }
@@ -313,11 +345,11 @@ void ui_draw(const struct panel *p)
     options(p);
     button(p, PREVIEW, "Preview", WHITE, 10);
     for (int i = 0; i < 11; ++i)
-        line(50+i, 497+i*0.65f, 50+i, 511-i*0.65f, MINT);
+        line(50+i, 571+i*0.65f, 50+i, 585-i*0.65f, MINT);
     if (p->selected >= BUILTINS)
         button(p, REMOVE, "Remove", DANGER, 0);
     if (p->status)
-        label(p->status, 485, 504, 14, MUTED, false, true, 378);
+        label(p->status, 485, 578, 14, MUTED, false, true, 378);
     button(p, APPLY, "Apply", MINT, 0);
     if (p->modal)
         modal(p);

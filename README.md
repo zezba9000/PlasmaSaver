@@ -4,7 +4,7 @@
 
 Three standalone SDL3 screensavers and a Control Center for KDE Plasma 6
 on Wayland. All are written in C and use SDL's portable renderer. Each
-saver opens a fullscreen window and caps animation at 60 FPS.
+saver opens a fullscreen window and syncs to the display by default.
 
 ## PlasmaSaver Control Center
 
@@ -17,6 +17,11 @@ launch it fullscreen. Preview doesn't change the saved selection.
 - **Maze** (`plasmasaver-maze`) — a first-person trip through a 3D maze.
 
 Click the seconds field to type a timeout, or adjust it with **−** and **+**.
+For **Max FPS**, leave **Auto** to follow the display refresh rate, or type
+a limit such as `30` to reduce rendering work. VSync always stays on.
+The limit applies to all three built-in savers, including previews, but not
+to custom savers. **Preview** lets you try a limit before saving it.
+
 **Apply** saves your selection and settings. With automatic activation on
 and more than five seconds selected it enables and restarts the systemd user
 service; otherwise it stops the watcher. The Control Center can then close.
@@ -208,7 +213,11 @@ cp -n /usr/share/plasmasaver/config.ini "$config_dir/"
 Enable=true
 Saver=Plasma
 IdleSeconds=180
+MaxFPS=0
 ```
+
+`MaxFPS=0` (or omitting the key) selects Auto. Values from 1 to 1000 set
+an upper bound in frames per second, never overriding VSync.
 
 Set `Enable=false` or `IdleSeconds` to **5 or less** to disable automatic
 launches. To re-enable them, use `Enable=true` (the default) and at least

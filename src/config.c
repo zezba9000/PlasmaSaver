@@ -25,6 +25,18 @@ static int parse_seconds(const char *text)
     return value < 0 ? 0 : (int)value;
 }
 
+int parse_max_fps(const char *text)
+{
+    char *end;
+    errno = 0;
+    long value = strtol(text, &end, 10);
+    if (errno || end == text || *end || value < 0 || value > FPS_LIMIT) {
+        fprintf(stderr, "MaxFPS must be an integer from 0 to %d\n", FPS_LIMIT);
+        return -1;
+    }
+    return (int)value;
+}
+
 static char *trim(char *text)
 {
     while (isspace((unsigned char)*text))
@@ -123,6 +135,12 @@ bool load_settings(struct settings *settings, const char *service_seconds)
                 valid = false;
                 break;
             }
+        } else if (!strcasecmp(key, "MaxFPS")) {
+            settings->max_fps = parse_max_fps(value);
+            if (settings->max_fps < 0) {
+                valid = false;
+                break;
+            }
         } else if (!strcasecmp(key, "Saver")) {
             if (!*value || strlen(value) >= sizeof settings->saver) {
                 fprintf(stderr, "%s: invalid saver name\n", path);
@@ -152,8 +170,8 @@ bool save_settings(const struct settings *settings)
     int fd = mkstemp(temp);
     if (fd < 0)
         return false;
-    bool ok = dprintf(fd, "[General]\nEnable=%s\nSaver=%s\n",
-                      settings->enabled ? "true" : "false", settings->saver) >= 0;
+    bool ok = dprintf(fd, "[General]\nEnable=%s\nSaver=%s\nMaxFPS=%d\n",
+                      settings->enabled ? "true" : "false", settings->saver, settings->max_fps) >= 0;
     if (settings->override_seconds)
         ok = ok && dprintf(fd, "IdleSeconds=%d\n", settings->seconds) >= 0;
     if (close(fd) == 0 && ok && rename(temp, path) == 0)
