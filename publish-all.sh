@@ -5,7 +5,8 @@ source ./packaging/common.sh
 
 usage() {
     echo "Usage: ./publish-all.sh [--refresh] [fedora|opensuse|debian|ubuntu|arch]"
-    echo "Build all five native packages by default. --refresh updates the builder images."
+    echo "Run ./publish.sh first, then build all five native packages or one selected target."
+    echo "--refresh updates the builder images."
 }
 
 targets=(fedora opensuse debian ubuntu arch)
@@ -32,7 +33,10 @@ if (( EUID == 0 )); then
     exit 1
 fi
 
-# Snapshot once so every package uses the same sources, including local edits.
+# Stop before starting any containers if the host build or its tests fail.
+./publish.sh
+
+# Snapshot once so all native packages use the same sources, including local edits.
 prepare_source
 mkdir -p "$work/context" build
 tar -cf "$work/source.tar" -C "$source_dir" . -C "$PWD" packaging

@@ -5,20 +5,22 @@ light leave twisting, translucent trails. The renderer uses SDL3 textures,
 additive blending and `SDL_RenderGeometry` with no graphics-API-specific code.
 It opens one fullscreen window and caps animation at 60 FPS.
 
-## Build all five packages with Podman
+## Build the tarball and all five native packages
 
-Run `./publish-all.sh` from a Linux checkout with Bash, GNU tar and rootless
-Podman. You don't need a compiler, SDL headers or foreign package managers
-on the host. On Fedora:
+`./publish-all.sh` first runs `./publish.sh` on the host to build, test and
+create `dist/PlasmaSaver-linux-<architecture>.tar.gz`. If that fails, no
+container builds start. Install the [host build dependencies](#build-from-source)
+plus Bash, GNU tar, gzip and rootless Podman. On Fedora:
 
 ```sh
-sudo dnf install podman tar
+sudo dnf install podman tar gzip gcc make pkgconf-pkg-config SDL3-devel wayland-devel wayland-protocols-devel systemd-devel
 ./publish-all.sh
 ```
 
-Run the script **without sudo**. It builds in parallel for the host CPU
-architecture, using a single snapshot of the working tree including local
-edits. Each container runs the native package builder and headless tests.
+Run the script **without sudo**. After the tarball succeeds, Podman builds
+the native packages in parallel for the host CPU architecture using a single
+snapshot of the working tree, including local edits. Each container runs its
+own package builder and headless tests.
 Packages are unsigned and local; nothing is installed on the host or uploaded.
 
 - `dist/fedora/` — Fedora 45 RPM
@@ -29,7 +31,7 @@ Packages are unsigned and local; nothing is installed on the host or uploaded.
 
 The first run downloads toolchains and needs several GB of free disk space.
 Podman keeps the builder images for reuse and removes the build containers.
-To build just one distribution or update the cached tools:
+To build the tarball plus one distribution, or update the cached tools:
 
 ```sh
 ./publish-all.sh arch
