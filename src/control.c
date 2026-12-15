@@ -307,7 +307,7 @@ int main(void)
     struct panel panel = {0};
     SDL_Renderer *renderer = NULL;
     if (!SDL_Init(SDL_INIT_VIDEO) ||
-        !SDL_CreateWindowAndRenderer("PlasmaSaver Control Center", WIDTH, HEIGHT,
+        !SDL_CreateWindowAndRenderer("PlasmaSaver Control Center v" PLASMASAVER_VERSION, WIDTH, HEIGHT,
             SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN, &window, &renderer) ||
         !ui_init(renderer)) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "PlasmaSaver", SDL_GetError(), NULL);
