@@ -1,8 +1,8 @@
 #include "playback.h"
+#include "bus.h"
 
 #include <stdlib.h>
 #include <string.h>
-#include <systemd/sd-bus.h>
 
 static bool plasma_session(void)
 {

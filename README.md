@@ -23,9 +23,9 @@ a limit such as `30` to reduce rendering work. VSync always stays on.
 The limit applies to all three built-in savers, including previews, but not
 to custom savers. **Preview** lets you try a limit before saving it.
 
-**Apply** saves your selection and settings. With automatic activation on
-and more than five seconds selected it enables and restarts the systemd user
-service; otherwise it stops the watcher. The Control Center can then close.
+**Apply** saves your selection and settings. If automatic activation is on
+and the timeout exceeds five seconds, it restarts the watcher using the
+installed startup mode. Otherwise it stops the watcher. You can then close the Control Center.
 The built-in savers can also run independently with `--preview` for a window.
 
 ### Custom screensavers
@@ -85,8 +85,10 @@ does not replace its previous package. After installing a package, follow
 
 Use a recent distribution with SDL3 **3.2 or newer**. SDL3 and SDL3_ttf are
 system dependencies, not bundled. Automatic activation needs a Wayland
-session with [idle monitoring](#idle-and-media-behavior), D-Bus and a
-systemd user manager. Install the dependencies for **one**
+session with [idle monitoring](#idle-and-media-behavior) and a D-Bus session
+bus. The default install uses the systemd user manager. For systems without
+systemd see [XDG Autostart](#xdg-autostart-without-systemd).
+Install the dependencies for **one**
 of the following distributions.
 
 ### Fedora
@@ -135,23 +137,59 @@ playback checks. `make check` also renders a frame without a display or GPU.
 `make check-session` optionally tests the watcher against a private Wayland
 server and simulated desktop services. It needs the Wayland server development
 files, `dbus-run-session`, Python 3, dbus-python and PyGObject.
+`make check-install` tests both manual installation modes in a temporary
+home with a private display and a simulated `systemctl`. It needs Python 3,
+`dbus-run-session`, `desktop-file-validate` and the Wayland server development files.
 
 ## Install for your user (source or tarball)
 
-Run `./install.sh` as your desktop user **without sudo** from this checkout
-or an extracted release. It installs the apps in `~/.local/bin`, a desktop
-launcher, `~/.local/libexec/plasmasaver-watch` and a systemd user unit, then enables
+Run `./install.sh` (equivalent to `./install.sh --systemd`) as your desktop
+user **without sudo** from this checkout or an extracted release. It installs
+the apps in `~/.local/bin`, a desktop launcher, `~/.local/libexec/plasmasaver-watch`
+and a systemd user unit, then enables
 and starts the watcher. The unit starts with `graphical-session.target` on
 subsequent Wayland logins. If upgrading from a Plasma-only installation,
 run `./install.sh` again to update the unit and its login target.
-Run `./uninstall.sh` to stop and remove it. Settings, custom savers and user-created overrides
-are preserved across uninstall and reinstall.
+Run `./uninstall.sh` to stop and remove either installation before switching
+modes. Settings, custom savers and user-created overrides are preserved.
+
+### XDG Autostart without systemd
+
+For a manual installation on a desktop that runs XDG Autostart entries:
+
+```sh
+./install.sh --xdg
+```
+
+This installs `~/.config/autostart/plasmasaver.desktop` (or under
+`$XDG_CONFIG_HOME`) and starts the watcher immediately when run in a
+Wayland session. Otherwise it starts at the next Wayland login. The
+installed Control Center manages the watcher directly, without `systemctl`.
+Running the startup entry twice won't create a second watcher.
+
+When building without systemd, use **basu** or **elogind** development
+files instead of `systemd-devel`/`libsystemd-dev`. The build detects the
+available sd-bus library. For example, on Alpine with SDL3 available:
+
+```sh
+sudo apk add build-base pkgconf sdl3-dev sdl3_ttf-dev fontconfig wayland-dev wayland-protocols basu-dev coreutils dbus
+./install.sh --xdg
+```
+
+Use a source build if a prebuilt tarball needs a library your distribution
+doesn't provide. `--xdg` changes startup, not the libraries linked into an
+existing binary. If your compositor doesn't process XDG Autostart, add this
+to its startup commands instead:
+
+```sh
+"$HOME/.local/libexec/plasmasaver-watch-xdg" --xdg "$HOME/.local/bin/plasmasaver"
+```
 
 ## Native packages
 
-Use this **instead of** `./install.sh` for a system-wide installation. If
-switching from a per-user installation, run `./uninstall.sh` first so the
-old user unit does not override the packaged one.
+Native packages support **systemd only**. Use them **instead of** `./install.sh`
+for a system-wide installation. If switching from a per-user installation,
+run `./uninstall.sh` first to remove the old startup entry.
 
 The scripts under `packaging/` run **on the target distribution** with the
 dependencies above. Use `./publish-all.sh` instead to build for other distros.
@@ -238,8 +276,10 @@ The template leaves `IdleSeconds` commented out to use the service timeout
 (`PLASMASAVER_IDLE_SECONDS`, default 180). A service timeout of 5 or less
 also disables the watcher, regardless of the file.
 
-Apply edits with `systemctl --user restart plasmasaver.service`. When disabled,
-the watcher exits successfully and the service shows as inactive.
+After manual edits, reopen the Control Center and click **Apply** in either
+mode. For systemd installs you can also run
+`systemctl --user restart plasmasaver.service`. When disabled, the watcher
+exits successfully.
 
 PlasmaSaver is **not a screen locker**. Keep your desktop's lock and display power
 settings enabled and choose a saver timeout shorter than both if you want
@@ -257,7 +297,7 @@ The watcher selects an idle monitor automatically:
 Both monitors use events, with no polling or rendering while you're active.
 Activity dismisses the saver even if it doesn't have keyboard focus. If
 neither interface is available, only manual launches and previews work.
-Check `journalctl --user -u plasmasaver.service -b` for the selected monitor.
+On systemd, check `journalctl --user -u plasmasaver.service -b` for the selected monitor.
 If your compositor doesn't start `graphical-session.target`, run the following
 from its startup hooks once the Wayland session is ready:
 
@@ -279,6 +319,7 @@ idle nor report playback cannot be detected reliably.
 
 `./publish.sh` rebuilds, runs the headless tests and creates a local
 `dist/PlasmaSaver-linux-<architecture>.tar.gz`. It does not upload anything.
-The binaries require compatible SDL3 (3.2+), Wayland client, systemd and C
-runtime libraries. The Control Center also needs SDL3_ttf and Fontconfig's
+The binaries require compatible SDL3 (3.2+), Wayland client, C runtime and
+the build host's sd-bus library (`libsystemd`, `libelogind` or `basu`).
+The Control Center also needs SDL3_ttf and Fontconfig's
 `fc-match`. No compiler is needed to install the archive.

@@ -1,19 +1,23 @@
+#define _DEFAULT_SOURCE
 #define _POSIX_C_SOURCE 200809L
 
+#include "bus.h"
 #include "config.h"
 #include "idle.h"
 #include "playback.h"
 #include "savers.h"
+#include "xdg.h"
 
 #include <errno.h>
 #include <poll.h>
 #include <signal.h>
 #include <spawn.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
-#include <systemd/sd-bus.h>
 #include <time.h>
+#include <unistd.h>
 #include <wayland-client.h>
 
 extern char **environ;
@@ -22,6 +26,8 @@ struct session {
     struct wl_seat *seat;
     struct ext_idle_notifier_v1 *notifier;
     bool idle;
+    int control;
+    bool stopping;
     sd_bus *mutter;
     uint64_t timeout_ms;
     uint32_t idle_watch, active_watch;
@@ -118,7 +124,8 @@ static bool wait_session(struct wl_display *display, struct session *session, in
     sd_bus *bus = session->mutter;
     struct pollfd fds[] = {
         {.fd = wl_display_get_fd(display), .events = POLLIN},
-        {.fd = bus ? sd_bus_get_fd(bus) : -1, .events = POLLIN}
+        {.fd = bus ? sd_bus_get_fd(bus) : -1, .events = POLLIN},
+        {.fd = session->control, .events = POLLIN}
     };
     // A synchronous method call may already have queued a WatchFired signal.
     if (bus) {
@@ -130,8 +137,12 @@ static bool wait_session(struct wl_display *display, struct session *session, in
     }
     int ready;
     do {
-        ready = poll(fds, bus ? 2 : 1, timeout);
+        ready = poll(fds, 3, timeout);
     } while (ready < 0 && errno == EINTR);
+    if (ready > 0 && fds[2].revents) {
+        session->stopping = true;
+        return false;
+    }
     if (ready < 0 || (fds[0].revents && wl_display_dispatch(display) < 0))
         return false;
     if (bus) {
@@ -204,18 +215,31 @@ static int watch(struct wl_display *display, struct session *session, char **com
     }
     if (child)
         stop_saver(child);
+    if (session->stopping)
+        return 0;
     fprintf(stderr, "Lost connection to the compositor or idle monitor\n");
     return 1;
 }
 
 int main(int argc, char **argv)
 {
-    if (argc != 3) {
-        fprintf(stderr, "Usage: plasmasaver-watch IDLE_SECONDS /path/to/plasmasaver\n");
+    bool stop = argc == 2 && !strcmp(argv[1], "--xdg-stop");
+    if (argc != 3 && !stop) {
+        fprintf(stderr, "Usage: plasmasaver-watch IDLE_SECONDS|--xdg|--xdg-apply /path/to/plasmasaver\n"
+                        "       plasmasaver-watch --xdg-stop\n");
         return 2;
     }
+    bool apply = !strcmp(argv[1], "--xdg-apply");
+    int control = -1;
+    if (stop || apply || !strcmp(argv[1], "--xdg")) {
+        int result;
+        control = xdg_start(argv[1], &result);
+        if (control < 0)
+            return result;
+        setenv("SDL_VIDEO_DRIVER", "wayland", 1);
+    }
     struct settings settings;
-    if (!load_settings(&settings, argv[1]))
+    if (!load_settings(&settings, control >= 0 ? "180" : argv[1]))
         return 2;
     if (!settings.enabled || settings.seconds <= 5) {
         fprintf(stderr, "PlasmaSaver automatic activation disabled\n");
@@ -227,12 +251,18 @@ int main(int argc, char **argv)
         return 2;
     }
     char *command[] = {path, NULL};
+    // Apply is invoked synchronously by the installer or Control Center.
+    // The normal autostart and systemd launches stay in the foreground.
+    if (apply && daemon(0, 0) < 0) {
+        perror("Cannot start PlasmaSaver watcher");
+        return 1;
+    }
     struct wl_display *display = wl_display_connect(NULL);
     if (!display) {
         fprintf(stderr, "Cannot connect to Wayland\n");
         return 1;
     }
-    struct session session = {.timeout_ms = (uint64_t)settings.seconds * 1000};
+    struct session session = {.timeout_ms = (uint64_t)settings.seconds * 1000, .control = control};
     struct wl_registry *registry = wl_display_get_registry(display);
     const struct wl_registry_listener globals = {global, removed};
     wl_registry_add_listener(registry, &globals, &session);
@@ -266,7 +296,8 @@ int main(int argc, char **argv)
     status = watch(display, &session, command);
 done:
     // Mutter removes all watches owned by this connection when it closes.
-    sd_bus_close_unref(session.mutter);
+    sd_bus_close(session.mutter);
+    sd_bus_unref(session.mutter);
     if (notification)
         ext_idle_notification_v1_destroy(notification);
     if (session.notifier)

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <unistd.h>
 
 static SDL_Window *window;
 static SDL_Process *preview;
@@ -65,9 +66,8 @@ static bool reload(struct panel *p, const char *selected)
     return true;
 }
 
-static bool service(const char *action)
+static bool run_command(const char *const *args)
 {
-    const char *args[] = {"systemctl", "--user", action, "plasmasaver.service", NULL};
     SDL_Process *proc = SDL_CreateProcess(args, false);
     if (!proc)
         return false;
@@ -77,11 +77,26 @@ static bool service(const char *action)
     return ok;
 }
 
+static bool service(const char *action)
+{
+    const char *args[] = {"systemctl", "--user", action, "plasmasaver.service", NULL};
+    return run_command(args);
+}
+
 static const char *update_service(const struct settings *s)
 {
     bool active = s->enabled && s->seconds > 5;
-    if ((active && !service("enable")) || !service(active ? "restart" : "stop"))
+    // Only the manual --xdg install provides this sibling executable.
+    char watcher[PATH_MAX];
+    if (snprintf(watcher, sizeof watcher, "%s../libexec/plasmasaver-watch-xdg",
+                 SDL_GetBasePath()) < PATH_MAX && access(watcher, F_OK) == 0) {
+        const char *args[] = {watcher, active ? "--xdg-apply" : "--xdg-stop",
+                              active ? plasma : NULL, NULL};
+        if (!run_command(args))
+            return "Saved. Check the XDG watcher.";
+    } else if ((active && !service("enable")) || !service(active ? "restart" : "stop")) {
         return "Saved. Check the PlasmaSaver service.";
+    }
     return active ? "Settings applied" : "Automatic activation off";
 }
 
