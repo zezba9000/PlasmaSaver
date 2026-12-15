@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=PlasmaSaver Control Center
+GenericName=Screensaver Settings
+Comment=Choose a screensaver and set the idle timeout
+Exec=PlasmaSaver-ControlCenter
+Icon=PlasmaSaver-ControlCenter
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=screensaver;idle;plasma;toaster;maze;

@@ -42,3 +42,6 @@ unset XDG_CONFIG_HOME
 mkdir -p "$HOME/.config/plasmasaver"
 printf '[General]\nEnable = false\n' > "$HOME/.config/plasmasaver/config.ini"
 expect 0 180
+
+mkdir "$tmp/ui-home"
+build/test-savers "$tmp/ui-home"

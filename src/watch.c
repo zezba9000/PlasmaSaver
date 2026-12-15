@@ -3,6 +3,7 @@
 #include "config.h"
 #include "idle.h"
 #include "playback.h"
+#include "savers.h"
 
 #include <errno.h>
 #include <poll.h>
@@ -11,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <wayland-client.h>
 
 extern char **environ;
@@ -54,6 +56,13 @@ static void resumed(void *data, struct ext_idle_notification_v1 *notification)
 static void stop_saver(pid_t pid)
 {
     kill(pid, SIGTERM);
+    // A user-installed saver may ignore SIGTERM. Don't stall future wakeups.
+    for (int i = 0; i < 25; ++i) {
+        if (waitpid(pid, NULL, WNOHANG) == pid)
+            return;
+        nanosleep(&(struct timespec){.tv_nsec = 10000000}, NULL);
+    }
+    kill(pid, SIGKILL);
     while (waitpid(pid, NULL, 0) < 0 && errno == EINTR)
         continue;
 }
@@ -116,13 +125,19 @@ int main(int argc, char **argv)
         fprintf(stderr, "Usage: plasmasaver-watch IDLE_SECONDS /path/to/plasmasaver\n");
         return 2;
     }
-    int seconds = idle_timeout(argv[1]);
-    if (seconds < 0)
+    struct settings settings;
+    if (!load_settings(&settings, argv[1]))
         return 2;
-    if (!seconds) {
+    if (!settings.enabled || settings.seconds <= 5) {
         fprintf(stderr, "PlasmaSaver automatic activation disabled\n");
         return 0;
     }
+    char path[PATH_MAX];
+    if (!saver_path(path, argv[2], settings.saver)) {
+        fprintf(stderr, "Unavailable screensaver: %s\n", settings.saver);
+        return 2;
+    }
+    char *command[] = {path, NULL};
     struct wl_display *display = wl_display_connect(NULL);
     if (!display) {
         fprintf(stderr, "Cannot connect to Wayland\n");
@@ -139,13 +154,13 @@ int main(int argc, char **argv)
     // The regular notification, unlike input-only notifications, respects
     // idle inhibitors held by visible Wayland surfaces such as video players.
     struct ext_idle_notification_v1 *notification =
-        ext_idle_notifier_v1_get_idle_notification(session.notifier, (uint32_t)seconds * 1000,
+        ext_idle_notifier_v1_get_idle_notification(session.notifier, (uint32_t)settings.seconds * 1000,
                                                    session.seat);
     const struct ext_idle_notification_v1_listener events = {idled, resumed};
     ext_idle_notification_v1_add_listener(notification, &events, &session);
     if (wl_display_flush(display) < 0)
         return 1;
-    int status = watch(display, &session, &argv[2]);
+    int status = watch(display, &session, command);
     ext_idle_notification_v1_destroy(notification);
     ext_idle_notifier_v1_destroy(session.notifier);
     wl_seat_destroy(session.seat);

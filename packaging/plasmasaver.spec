@@ -1,18 +1,20 @@
 Name:           plasmasaver
 Version:        %{plasmasaver_version}
 Release:        1%{?dist}
-Summary:        SDL3 ribbon screensaver for KDE Plasma 6 on Wayland
+Summary:        SDL3 screensavers and Control Center for KDE Plasma 6 on Wayland
 License:        LicenseRef-Unknown
 URL:            https://github.com/zezba9000/PlasmaSaver
 Source0:        %{name}-%{version}.tar.gz
 BuildRequires:  gcc
 BuildRequires:  make
 BuildRequires:  pkgconfig(sdl3) >= 3.2
+BuildRequires:  pkgconfig(sdl3-ttf)
 BuildRequires:  pkgconfig(libsystemd)
 BuildRequires:  pkgconfig(wayland-client)
 BuildRequires:  pkgconfig(wayland-scanner)
 BuildRequires:  pkgconfig(wayland-protocols)
 Requires:       systemd
+Requires:       fontconfig
 
 %description
 Animated light trails with an optional systemd user service that watches
@@ -32,6 +34,11 @@ make check
 
 %files
 %{_bindir}/plasmasaver
+%{_bindir}/plasmasaver-toaster
+%{_bindir}/plasmasaver-maze
+%{_bindir}/PlasmaSaver-ControlCenter
+%{_datadir}/applications/PlasmaSaver-ControlCenter.desktop
+%{_datadir}/icons/hicolor/scalable/apps/PlasmaSaver-ControlCenter.svg
 %{_libexecdir}/plasmasaver-watch
 /usr/lib/systemd/user/plasmasaver.service
 %{_datadir}/plasmasaver

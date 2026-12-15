@@ -1,8 +1,9 @@
-#include "flurry.h"
+#include "effect.h"
 
 #include <math.h>
 
 enum { WIDTH = 512, STREAMS = 4, LAYERS = 3, STEPS = 240 };
+const char effect_title[] = "Plasma";
 
 static float bell(float x)
 {
@@ -11,7 +12,7 @@ static float bell(float x)
 
 // One cross-section, stretched along each strip. The broad glow and the
 // fine threads cost the same number of triangles at any output resolution.
-SDL_Texture *flurry_texture(SDL_Renderer *renderer)
+SDL_Texture *effect_create(SDL_Renderer *renderer)
 {
     Uint8 pixels[WIDTH][4];
     for (int i = 0; i < WIDTH; ++i) {
@@ -41,7 +42,7 @@ static float channel(float angle)
     return 0.045f + 0.955f * c * c;
 }
 
-bool flurry_draw(SDL_Renderer *renderer, SDL_Texture *texture, double time)
+bool effect_draw(SDL_Renderer *renderer, SDL_Texture *texture, double time)
 {
     int w, h;
     if (!SDL_GetRenderOutputSize(renderer, &w, &h) ||
@@ -93,5 +94,5 @@ bool flurry_draw(SDL_Renderer *renderer, SDL_Texture *texture, double time)
                                     indices, SDL_arraysize(indices)))
                 return false;
     }
-    return SDL_RenderPresent(renderer);
+    return true;
 }

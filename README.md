@@ -1,9 +1,38 @@
 # PlasmaSaver
 
-A small C screensaver for KDE Plasma 6 on Wayland. Four moving streams of
-light leave twisting, translucent trails. The renderer uses SDL3 textures,
-additive blending and `SDL_RenderGeometry` with no graphics-API-specific code.
-It opens one fullscreen window and caps animation at 60 FPS.
+Three standalone SDL3 screensavers and a Control Center for KDE Plasma 6
+on Wayland. All are written in C and use SDL's portable renderer. Each
+saver opens a fullscreen window and caps animation at 60 FPS.
+
+## PlasmaSaver Control Center
+
+After installation, open **PlasmaSaver Control Center** from the application
+menu or run `PlasmaSaver-ControlCenter`. Select a card, then **Preview** to
+launch it fullscreen. Preview doesn't change the saved selection.
+
+- **Plasma** (`plasmasaver`) — twisting trails of colored light, the default.
+- **Toaster** (`plasmasaver-toaster`) — flying toasters and toast.
+- **Maze** (`plasmasaver-maze`) — a first-person trip through a 3D maze.
+
+Click the seconds field to type a timeout, or adjust it with **−** and **+**.
+**Apply** saves your selection and settings. With automatic activation on
+and more than five seconds selected it enables and restarts the systemd user
+service; otherwise it stops the watcher. The Control Center can then close.
+The built-in savers can also run independently with `--preview` for a window.
+
+### Custom screensavers
+
+Choose **Install saver** and select a trusted, self-contained Linux executable
+with execute permission. Confirm to copy it to
+`$XDG_DATA_HOME/plasmasaver/savers/` (default `~/.local/share/plasmasaver/savers/`).
+Use the arrows to browse the library. **Apply** makes the selected saver active.
+**Remove** is only available for custom savers. It deletes the installed copy,
+not the source file, and replaces an active selection with Plasma.
+
+Custom savers run as your user, without a sandbox or command-line arguments.
+They should open fullscreen, stay in the foreground, allow screen locking,
+exit on input and respond to SIGTERM. Dependencies and other files are not
+copied. Give each saver a unique filename without `#` or `;`.
 
 ## Build the tarball and all five native packages
 
@@ -13,7 +42,7 @@ container builds start. Install the [host build dependencies](#build-from-source
 plus Bash, GNU tar, gzip and rootless Podman. On Fedora:
 
 ```sh
-sudo dnf install podman tar gzip gcc make pkgconf-pkg-config SDL3-devel wayland-devel wayland-protocols-devel systemd-devel
+sudo dnf install podman tar gzip gcc make pkgconf-pkg-config SDL3-devel SDL3_ttf-devel fontconfig wayland-devel wayland-protocols-devel systemd-devel
 ./publish-all.sh
 ```
 
@@ -46,22 +75,22 @@ does not replace its previous package. After installing a package, follow
 
 ## Build from source
 
-Use a recent distribution with SDL3 **3.2 or newer**. SDL3 is a system
-dependency, not bundled. Automatic activation targets KDE Plasma 6 on
+Use a recent distribution with SDL3 **3.2 or newer**. SDL3 and SDL3_ttf are
+system dependencies, not bundled. Automatic activation targets KDE Plasma 6 on
 Wayland with a systemd user session. Install the dependencies for **one**
 of the following distributions.
 
 ### Fedora
 
 ```sh
-sudo dnf install gcc make pkgconf-pkg-config SDL3-devel wayland-devel wayland-protocols-devel systemd-devel
+sudo dnf install gcc make pkgconf-pkg-config SDL3-devel SDL3_ttf-devel fontconfig wayland-devel wayland-protocols-devel systemd-devel
 ```
 
 ### Debian 13+ and Ubuntu 26.04 LTS
 
 ```sh
 sudo apt update
-sudo apt install build-essential pkg-config libsdl3-dev libwayland-dev wayland-protocols libsystemd-dev
+sudo apt install build-essential pkg-config libsdl3-dev libsdl3-ttf-dev fontconfig libwayland-dev wayland-protocols libsystemd-dev
 ```
 
 On Ubuntu, enable the Universe repository if `libsdl3-dev` is unavailable.
@@ -71,13 +100,13 @@ SDL2 development packages are not a substitute.
 ### Arch Linux and derivatives
 
 ```sh
-sudo pacman -Syu --needed base-devel sdl3 wayland wayland-protocols systemd systemd-libs
+sudo pacman -Syu --needed base-devel sdl3 sdl3_ttf fontconfig wayland wayland-protocols systemd systemd-libs
 ```
 
 ### openSUSE Tumbleweed
 
 ```sh
-sudo zypper install gcc make pkg-config SDL3-devel wayland-devel wayland-protocols-devel systemd-devel
+sudo zypper install gcc make pkg-config SDL3-devel SDL3_ttf-devel fontconfig wayland-devel wayland-protocols-devel systemd-devel
 ```
 
 ### Compile, test and preview
@@ -87,7 +116,7 @@ From the repository root on any of the above distributions, as a normal user:
 ```sh
 make
 make check
-./build/plasmasaver --preview
+./build/PlasmaSaver-ControlCenter
 ```
 
 Run `./build/plasmasaver` for fullscreen. Move the pointer, click, scroll,
@@ -97,10 +126,10 @@ playback checks. `make check` also renders a frame without a display or GPU.
 ## Install for your user (source or tarball)
 
 Run `./install.sh` as your desktop user **without sudo** from this checkout
-or an extracted release. It installs `~/.local/bin/plasmasaver`,
-`~/.local/libexec/plasmasaver-watch` and a systemd user unit, then enables
+or an extracted release. It installs the apps in `~/.local/bin`, a desktop
+launcher, `~/.local/libexec/plasmasaver-watch` and a systemd user unit, then enables
 and starts the watcher. The unit starts with Plasma on subsequent logins.
-Run `./uninstall.sh` to stop and remove it. Settings and user-created overrides
+Run `./uninstall.sh` to stop and remove it. Settings, custom savers and user-created overrides
 are preserved across uninstall and reinstall.
 
 ## Native packages
@@ -146,8 +175,9 @@ sudo pacman -U ./dist/plasmasaver-*.pkg.tar.zst
 
 ### Enable or remove a native installation
 
-Native packages provide `plasmasaver` and a systemd **user** unit. Each
-desktop user who wants automatic activation runs the following without sudo:
+Native packages provide the Control Center, all built-in savers and a systemd
+**user** unit. Each desktop user can enable automatic activation using **Apply**
+in the Control Center or by running the following without sudo:
 
 ```sh
 systemctl --user daemon-reload
@@ -174,6 +204,7 @@ cp -n /usr/share/plasmasaver/config.ini "$config_dir/"
 ```ini
 [General]
 Enable=true
+Saver=Plasma
 IdleSeconds=180
 ```
 
@@ -207,7 +238,8 @@ idle nor report playback cannot be detected reliably.
 
 ## Build a per-user tarball
 
-`./publish.sh` rebuilds, runs the headless test and creates a local
+`./publish.sh` rebuilds, runs the headless tests and creates a local
 `dist/PlasmaSaver-linux-<architecture>.tar.gz`. It does not upload anything.
 The binaries require compatible SDL3 (3.2+), Wayland client, systemd and C
-runtime libraries. No compiler is needed to install the archive.
+runtime libraries. The Control Center also needs SDL3_ttf and Fontconfig's
+`fc-match`. No compiler is needed to install the archive.

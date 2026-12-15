@@ -1,4 +1,4 @@
-#include "flurry.h"
+#include "effect.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -32,7 +32,7 @@ int main(int argc, char **argv)
 {
     bool preview = argc == 2 && strcmp(argv[1], "--preview") == 0;
     if (argc != 1 && !preview) {
-        fprintf(stderr, "Usage: plasmasaver [--preview]\n");
+        fprintf(stderr, "Usage: %s [--preview]\n", argv[0]);
         return 2;
     }
 
@@ -42,7 +42,7 @@ int main(int argc, char **argv)
     // The watcher must be able to dismiss us even if the compositor has
     // stopped delivering frames to a hidden or locked surface.
     SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
-    SDL_SetAppMetadata("PlasmaSaver", PLASMASAVER_VERSION, NULL);
+    SDL_SetAppMetadata(effect_title, PLASMASAVER_VERSION, NULL);
     SDL_Window *window = NULL;
     SDL_Renderer *renderer = NULL;
     SDL_Texture *texture = NULL;
@@ -50,12 +50,12 @@ int main(int argc, char **argv)
     SDL_WindowFlags flags = SDL_WINDOW_HIGH_PIXEL_DENSITY |
                             (preview ? SDL_WINDOW_RESIZABLE : SDL_WINDOW_FULLSCREEN);
     if (!SDL_Init(SDL_INIT_VIDEO) ||
-        !SDL_CreateWindowAndRenderer("PlasmaSaver", 960, 540, flags, &window, &renderer))
+        !SDL_CreateWindowAndRenderer(effect_title, 960, 540, flags, &window, &renderer))
         goto done;
     if (!preview)
         SDL_HideCursor();
     SDL_SetRenderVSync(renderer, 1);
-    texture = flurry_texture(renderer);
+    texture = effect_create(renderer);
     if (!texture)
         goto done;
 
@@ -64,7 +64,7 @@ int main(int argc, char **argv)
     while (!dismissed(start)) {
         Uint64 now = SDL_GetTicksNS();
         double seconds = (double)(now - start) / SDL_NS_PER_SECOND;
-        if (!flurry_draw(renderer, texture, phase + seconds))
+        if (!effect_draw(renderer, texture, phase + seconds) || !SDL_RenderPresent(renderer))
             goto done;
         Uint64 elapsed = SDL_GetTicksNS() - now;
         if (elapsed < SDL_NS_PER_SECOND / 60)

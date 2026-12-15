@@ -2,30 +2,30 @@
 # the source does not invalidate the cached toolchains.
 FROM registry.fedoraproject.org/fedora:45 AS fedora
 RUN dnf -y --setopt=install_weak_deps=False install \
-        gcc make pkgconf-pkg-config SDL3-devel wayland-devel \
+        gcc make pkgconf-pkg-config SDL3-devel SDL3_ttf-devel wayland-devel \
         wayland-protocols-devel systemd-devel rpm-build tar gzip \
     && dnf clean all
 
 FROM registry.opensuse.org/opensuse/tumbleweed:latest AS opensuse
 RUN zypper --non-interactive install --no-recommends \
-        gcc make pkg-config SDL3-devel wayland-devel wayland-protocols-devel \
+        gcc make pkg-config SDL3-devel SDL3_ttf-devel wayland-devel wayland-protocols-devel \
         systemd-devel rpm-build tar gzip \
     && zypper clean --all
 
 FROM docker.io/library/debian:trixie-slim AS debian
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        build-essential pkg-config libsdl3-dev libwayland-dev wayland-protocols \
+        build-essential pkg-config libsdl3-dev libsdl3-ttf-dev libwayland-dev wayland-protocols \
         libsystemd-dev debhelper dpkg-dev \
     && rm -rf /var/lib/apt/lists/*
 
 FROM docker.io/library/ubuntu:26.04 AS ubuntu
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        build-essential pkg-config libsdl3-dev libwayland-dev wayland-protocols \
+        build-essential pkg-config libsdl3-dev libsdl3-ttf-dev libwayland-dev wayland-protocols \
         libsystemd-dev debhelper dpkg-dev \
     && rm -rf /var/lib/apt/lists/*
 
 FROM docker.io/library/archlinux:base-devel AS arch
-RUN pacman -Syu --needed --noconfirm base-devel sdl3 wayland wayland-protocols systemd systemd-libs \
+RUN pacman -Syu --needed --noconfirm base-devel sdl3 sdl3_ttf fontconfig wayland wayland-protocols systemd systemd-libs \
     && pacman -Scc --noconfirm

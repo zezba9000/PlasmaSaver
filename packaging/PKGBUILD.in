@@ -1,11 +1,11 @@
 pkgname=plasmasaver
 pkgver=@VERSION@
 pkgrel=1
-pkgdesc='SDL3 ribbon screensaver for KDE Plasma 6 on Wayland'
+pkgdesc='SDL3 screensavers and Control Center for KDE Plasma 6 on Wayland'
 arch=('x86_64' 'aarch64')
 url='https://github.com/zezba9000/PlasmaSaver'
 license=('LicenseRef-Unknown')
-depends=('glibc' 'sdl3>=3.2' 'systemd' 'systemd-libs' 'wayland')
+depends=('glibc' 'sdl3>=3.2' 'sdl3_ttf' 'fontconfig' 'systemd' 'systemd-libs' 'wayland')
 makedepends=('wayland-protocols')
 options=('!debug')
 source=("$pkgname-$pkgver.tar.gz")

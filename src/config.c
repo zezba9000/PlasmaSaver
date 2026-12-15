@@ -6,22 +6,23 @@
 #include <errno.h>
 #include <limits.h>
 #include <stdbool.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 static int parse_seconds(const char *text)
 {
     char *end;
     errno = 0;
     long value = strtol(text, &end, 10);
-    if (errno || end == text || *end || value > UINT32_MAX / 1000) {
+    if (errno || end == text || *end || value > MAX_SECONDS) {
         fprintf(stderr, "Invalid idle timeout: %s\n", text);
         return -1;
     }
-    return value <= 5 ? 0 : (int)value;
+    return value < 0 ? 0 : (int)value;
 }
 
 static char *trim(char *text)
@@ -34,33 +35,57 @@ static char *trim(char *text)
     return text;
 }
 
-int idle_timeout(const char *service_seconds)
+bool user_dir(char path[PATH_MAX], bool data, bool create)
+{
+    const char *base = getenv(data ? "XDG_DATA_HOME" : "XDG_CONFIG_HOME");
+    const char *suffix = "";
+    if (!base || *base != '/') {
+        base = getenv("HOME");
+        suffix = data ? "/.local/share" : "/.config";
+    }
+    if (!base || *base != '/') {
+        errno = EINVAL;
+        return false;
+    }
+    if (snprintf(path, PATH_MAX, "%s%s/plasmasaver/%s", base, suffix,
+                 data ? "savers/" : "") >= PATH_MAX - SAVER_ID_SIZE) {
+        errno = ENAMETOOLONG;
+        return false;
+    }
+    if (create) {
+        for (char *p = path + 1; (p = strchr(p, '/')); ++p) {
+            *p = '\0';
+            int rc = mkdir(path, 0700);
+            *p = '/';
+            if (rc && errno != EEXIST)
+                return false;
+        }
+    }
+    return true;
+}
+
+bool load_settings(struct settings *settings, const char *service_seconds)
 {
     int seconds = parse_seconds(service_seconds);
-    if (seconds <= 0)
-        return seconds;
+    if (seconds < 0)
+        return false;
+    *settings = (struct settings){.enabled = true, .seconds = seconds, .saver = "Plasma"};
+    if (seconds <= 5)
+        return true;
 
-    const char *base = getenv("XDG_CONFIG_HOME");
-    bool use_home = !base || *base != '/';
-    if (use_home)
-        base = getenv("HOME");
-    if (!base || !*base)
-        return seconds;
     char path[PATH_MAX];
-    if (snprintf(path, sizeof path, "%s%s/plasmasaver/config.ini", base,
-                 use_home ? "/.config" : "") >= PATH_MAX) {
-        fprintf(stderr, "PlasmaSaver config path is too long\n");
-        return -1;
-    }
+    if (!user_dir(path, false, false))
+        return false;
+    strcat(path, "config.ini");
     FILE *file = fopen(path, "r");
     if (!file) {
         if (errno == ENOENT)
-            return seconds;
+            return true;
         perror(path);
-        return -1;
+        return false;
     }
 
-    bool enabled = true, general = true;
+    bool general = true, valid = true;
     char *line = NULL;
     size_t size = 0;
     while (getline(&line, &size, file) >= 0) {
@@ -75,7 +100,7 @@ int idle_timeout(const char *service_seconds)
         char *value = strchr(key, '=');
         if (!value) {
             fprintf(stderr, "%s: expected key=value: %s\n", path, key);
-            seconds = -1;
+            valid = false;
             break;
         }
         *value++ = '\0';
@@ -83,25 +108,58 @@ int idle_timeout(const char *service_seconds)
         value = trim(value);
         if (!strcasecmp(key, "Enable") || !strcasecmp(key, "Enabled")) {
             if (!strcasecmp(value, "true"))
-                enabled = true;
+                settings->enabled = true;
             else if (!strcasecmp(value, "false"))
-                enabled = false;
+                settings->enabled = false;
             else {
                 fprintf(stderr, "%s: Enable must be true or false\n", path);
-                seconds = -1;
+                valid = false;
                 break;
             }
         } else if (!strcasecmp(key, "IdleSeconds")) {
-            seconds = parse_seconds(value);
-            if (seconds < 0)
+            settings->override_seconds = true;
+            settings->seconds = parse_seconds(value);
+            if (settings->seconds < 0) {
+                valid = false;
                 break;
+            }
+        } else if (!strcasecmp(key, "Saver")) {
+            if (!*value || strlen(value) >= sizeof settings->saver) {
+                fprintf(stderr, "%s: invalid saver name\n", path);
+                valid = false;
+                break;
+            }
+            strcpy(settings->saver, value);
         }
     }
     if (ferror(file)) {
         perror(path);
-        seconds = -1;
+        valid = false;
     }
     free(line);
     fclose(file);
-    return enabled || seconds < 0 ? seconds : 0;
+    return valid;
+}
+
+bool save_settings(const struct settings *settings)
+{
+    char path[PATH_MAX], temp[PATH_MAX];
+    if (!user_dir(path, false, true))
+        return false;
+    strcpy(temp, path);
+    strcat(temp, "config.XXXXXX");
+    strcat(path, "config.ini");
+    int fd = mkstemp(temp);
+    if (fd < 0)
+        return false;
+    bool ok = dprintf(fd, "[General]\nEnable=%s\nSaver=%s\n",
+                      settings->enabled ? "true" : "false", settings->saver) >= 0;
+    if (settings->override_seconds)
+        ok = ok && dprintf(fd, "IdleSeconds=%d\n", settings->seconds) >= 0;
+    if (close(fd) == 0 && ok && rename(temp, path) == 0)
+        return true;
+    int error = errno;
+    unlink(temp);
+    errno = error;
+    return false;
 }

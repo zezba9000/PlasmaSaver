@@ -15,7 +15,8 @@ prepare_source() {
     trap 'rm -rf "$work"' EXIT
     source_dir="$work/plasmasaver-$version"
     mkdir -p "$source_dir/src" "$source_dir/tests"
-    cp Makefile VERSION README.md config.ini plasmasaver.service "$source_dir/"
+    cp Makefile VERSION README.md config.ini plasmasaver.service \
+        PlasmaSaver-ControlCenter.desktop PlasmaSaver-ControlCenter.svg "$source_dir/"
     cp src/*.c src/*.h "$source_dir/src/"
     cp tests/*.c tests/*.sh "$source_dir/tests/"
 }
