@@ -14,10 +14,14 @@ else
     bin=bin
 fi
 
-unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
+settings="$config_dir/plasmasaver/config.ini"
+if [ ! -e "$settings" ]; then
+    install -Dm644 config.ini "$settings"
+fi
 install -Dm755 "$bin/plasmasaver" "$HOME/.local/bin/plasmasaver"
 install -Dm755 "$bin/plasmasaver-watch" "$HOME/.local/libexec/plasmasaver-watch"
-install -Dm644 plasmasaver.service "$unit_dir/plasmasaver.service"
+install -Dm644 plasmasaver.service "$config_dir/systemd/user/plasmasaver.service"
 systemctl --user daemon-reload
 systemctl --user enable plasmasaver.service
 systemctl --user restart plasmasaver.service

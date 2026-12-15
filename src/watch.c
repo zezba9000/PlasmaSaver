@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 
+#include "config.h"
 #include "idle.h"
 #include "playback.h"
 
@@ -8,7 +9,6 @@
 #include <signal.h>
 #include <spawn.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
 #include <wayland-client.h>
@@ -116,11 +116,12 @@ int main(int argc, char **argv)
         fprintf(stderr, "Usage: plasmasaver-watch IDLE_SECONDS /path/to/plasmasaver\n");
         return 2;
     }
-    char *end;
-    long seconds = strtol(argv[1], &end, 10);
-    if (*end || seconds < 1 || seconds > UINT32_MAX / 1000) {
-        fprintf(stderr, "Invalid idle timeout: %s\n", argv[1]);
+    int seconds = idle_timeout(argv[1]);
+    if (seconds < 0)
         return 2;
+    if (!seconds) {
+        fprintf(stderr, "PlasmaSaver automatic activation disabled\n");
+        return 0;
     }
     struct wl_display *display = wl_display_connect(NULL);
     if (!display) {

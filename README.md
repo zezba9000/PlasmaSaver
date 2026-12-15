@@ -25,19 +25,30 @@ Run `./install.sh` as your desktop user **without sudo** from this checkout
 or an extracted release. It installs `~/.local/bin/plasmasaver`,
 `~/.local/libexec/plasmasaver-watch` and a systemd user unit, then enables
 and starts the watcher. The unit starts with Plasma on subsequent logins.
-Run `./uninstall.sh` to stop and remove it. User-created overrides are preserved.
+Run `./uninstall.sh` to stop and remove it. Settings and user-created overrides
+are preserved across uninstall and reinstall.
 
-The default timeout is **180 seconds**. To change it, run
-`systemctl --user edit plasmasaver.service` and enter, for example:
+## Settings
+
+Edit `~/.config/plasmasaver/config.ini` (or `$XDG_CONFIG_HOME/plasmasaver/config.ini`
+if set). The installer creates this file only if it doesn't already exist.
 
 ```ini
-[Service]
-Environment=PLASMASAVER_IDLE_SECONDS=120
+[General]
+Enable=true
+IdleSeconds=180
 ```
 
-Then run `systemctl --user restart plasmasaver.service`. To check the service,
-use `systemctl --user status plasmasaver.service` or
-`journalctl --user -u plasmasaver.service -b`.
+Set `Enable=false` or `IdleSeconds` to **5 or less** to disable automatic
+launches. To re-enable them, use `Enable=true` (the default) and at least
+6 seconds. Manual launches and previews always work.
+
+The template leaves `IdleSeconds` commented out to use the service timeout
+(`PLASMASAVER_IDLE_SECONDS`, default 180). A service timeout of 5 or less
+also disables the watcher, regardless of the file.
+
+Apply edits with `systemctl --user restart plasmasaver.service`. When disabled,
+the watcher exits successfully and the service shows as inactive.
 
 PlasmaSaver is **not a screen locker**. Keep Plasma's lock and display power
 settings enabled and choose a saver timeout shorter than both if you want

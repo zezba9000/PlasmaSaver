@@ -21,7 +21,7 @@ build/idle.c: $(wildcard $(IDLE_XML)) | build
 build/plasmasaver: src/main.c src/flurry.c src/flurry.h | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) $(filter %.c,$^) $(LDFLAGS) $(SDL_FLAGS) -o $@
 
-build/plasmasaver-watch: src/watch.c src/playback.c src/playback.h build/idle.c build/idle.h
+build/plasmasaver-watch: src/watch.c src/config.c src/config.h src/playback.c src/playback.h build/idle.c build/idle.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -Ibuild $(filter %.c,$^) $(LDFLAGS) $(WATCH_FLAGS) -o $@
 
 build/frame: tests/frame.c src/flurry.c src/flurry.h | build
@@ -29,6 +29,7 @@ build/frame: tests/frame.c src/flurry.c src/flurry.h | build
 
 check: all build/frame
 	build/frame
+	sh tests/settings.sh
 
 clean:
 	rm -rf build
