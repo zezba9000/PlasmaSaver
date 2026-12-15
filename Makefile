@@ -13,7 +13,7 @@ SETTINGS = src/config.c src/config.h src/savers.c src/savers.h
 WATCH_FLAGS = $(shell $(PKG_CONFIG) --cflags --libs wayland-client libsystemd)
 IDLE_XML := $(shell $(PKG_CONFIG) --variable=pkgdatadir wayland-protocols)/staging/ext-idle-notify/ext-idle-notify-v1.xml
 
-.PHONY: all check install clean
+.PHONY: all check check-session install clean
 all: $(APPS) build/plasmasaver-watch $(ART)
 
 build:
@@ -51,6 +51,16 @@ check: all build/test-savers build/frame-flurry build/frame-toaster build/frame-
 	build/frame-toaster
 	build/frame-maze
 	sh tests/settings.sh
+
+# Optional integration tests: no logged-in desktop or running user service needed.
+build/idle-server.h: $(wildcard $(IDLE_XML)) | build
+	wayland-scanner server-header $(IDLE_XML) $@
+
+build/idle-display: tests/idle-display.c build/idle.c build/idle-server.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -Ibuild $(filter %.c,$^) $(LDFLAGS) $(shell $(PKG_CONFIG) --cflags --libs wayland-server) -o $@
+
+check-session: build/plasmasaver-watch build/idle-display
+	dbus-run-session -- python3 tests/session.py
 
 # Stage system packages only. The desktop user's install.sh keeps its own paths.
 install: all

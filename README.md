@@ -2,9 +2,10 @@
 
 <img src="control-center.png" alt="PlasmaSaver Control Center showing Plasma, Toaster and Maze" width="426">
 
-Three standalone SDL3 screensavers and a Control Center for KDE Plasma 6
-on Wayland. All are written in C and use SDL's portable renderer. Each
-saver opens a fullscreen window and syncs to the display by default.
+Three standalone SDL3 screensavers and a Control Center for KDE Plasma 6,
+GNOME, COSMIC and other compatible Wayland desktops. All are written in C
+and use SDL's portable renderer. Each saver opens a fullscreen window and
+syncs to the display by default.
 
 ## PlasmaSaver Control Center
 
@@ -83,8 +84,9 @@ does not replace its previous package. After installing a package, follow
 ## Build from source
 
 Use a recent distribution with SDL3 **3.2 or newer**. SDL3 and SDL3_ttf are
-system dependencies, not bundled. Automatic activation targets KDE Plasma 6 on
-Wayland with a systemd user session. Install the dependencies for **one**
+system dependencies, not bundled. Automatic activation needs a Wayland
+session with [idle monitoring](#idle-and-media-behavior), D-Bus and a
+systemd user manager. Install the dependencies for **one**
 of the following distributions.
 
 ### Fedora
@@ -130,12 +132,18 @@ Run `./build/plasmasaver` for fullscreen. Move the pointer, click, scroll,
 touch the screen or press a key to exit. Manual launches skip the idle and
 playback checks. `make check` also renders a frame without a display or GPU.
 
+`make check-session` optionally tests the watcher against a private Wayland
+server and simulated desktop services. It needs the Wayland server development
+files, `dbus-run-session`, Python 3, dbus-python and PyGObject.
+
 ## Install for your user (source or tarball)
 
 Run `./install.sh` as your desktop user **without sudo** from this checkout
 or an extracted release. It installs the apps in `~/.local/bin`, a desktop
 launcher, `~/.local/libexec/plasmasaver-watch` and a systemd user unit, then enables
-and starts the watcher. The unit starts with Plasma on subsequent logins.
+and starts the watcher. The unit starts with `graphical-session.target` on
+subsequent Wayland logins. If upgrading from a Plasma-only installation,
+run `./install.sh` again to update the unit and its login target.
 Run `./uninstall.sh` to stop and remove it. Settings, custom savers and user-created overrides
 are preserved across uninstall and reinstall.
 
@@ -191,6 +199,9 @@ systemctl --user daemon-reload
 systemctl --user enable --now plasmasaver.service
 ```
 
+After upgrading from a Plasma-only package, use **Apply** in the Control
+Center to enable the new login target and restart the watcher.
+
 To remove it, run `systemctl --user disable --now plasmasaver.service`
 before removing `plasmasaver` with your package manager (`apt remove`,
 `dnf remove`, `zypper remove` or `pacman -R`).
@@ -230,17 +241,34 @@ also disables the watcher, regardless of the file.
 Apply edits with `systemctl --user restart plasmasaver.service`. When disabled,
 the watcher exits successfully and the service shows as inactive.
 
-PlasmaSaver is **not a screen locker**. Keep Plasma's lock and display power
+PlasmaSaver is **not a screen locker**. Keep your desktop's lock and display power
 settings enabled and choose a saver timeout shorter than both if you want
 to see the animation before the screen locks or turns off.
 
 ## Idle and media behavior
 
-The watcher waits for KWin's `ext-idle-notify-v1` events. While you're active
-there is no polling, renderer or GPU context. A resume event dismisses the
-saver even when it doesn't have keyboard focus.
+The watcher selects an idle monitor automatically:
 
-Wayland idle inhibitors, PowerDevil inhibitors, the Plasma lock screen and
+- **KDE Plasma 6, COSMIC and other compatible compositors:** the standard
+  Wayland `ext-idle-notify-v1` protocol, which respects idle inhibitors.
+- **GNOME on Wayland:** if the protocol isn't available, the watcher uses
+  `org.gnome.Mutter.IdleMonitor` on the session bus.
+
+Both monitors use events, with no polling or rendering while you're active.
+Activity dismisses the saver even if it doesn't have keyboard focus. If
+neither interface is available, only manual launches and previews work.
+Check `journalctl --user -u plasmasaver.service -b` for the selected monitor.
+If your compositor doesn't start `graphical-session.target`, run the following
+from its startup hooks once the Wayland session is ready:
+
+```sh
+systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
+systemctl --user start plasmasaver.service
+```
+
+The watcher checks Plasma's locker and PowerDevil, GNOME's screen shield and
+idle inhibitors, and available freedesktop services. Where no screen saver
+service reports lock state it checks logind's `LockedHint` if available.
 MPRIS players reporting `Playing` suppress automatic launch. Playback is
 rechecked every two seconds while animating and every 15 seconds while
 blocked and still idle. MPRIS doesn't reliably distinguish video from music,

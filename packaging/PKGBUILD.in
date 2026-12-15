@@ -1,7 +1,7 @@
 pkgname=plasmasaver
 pkgver=@VERSION@
 pkgrel=1
-pkgdesc='SDL3 screensavers and Control Center for KDE Plasma 6 on Wayland'
+pkgdesc='SDL3 screensavers and Control Center for Wayland desktops'
 arch=('x86_64' 'aarch64')
 url='https://github.com/zezba9000/PlasmaSaver'
 license=('LicenseRef-Unknown')

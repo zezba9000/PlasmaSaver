@@ -18,7 +18,7 @@ prepare_source() {
     cp Makefile VERSION README.md config.ini plasmasaver.service \
         PlasmaSaver-ControlCenter.desktop PlasmaSaver-ControlCenter.svg "$source_dir/"
     cp src/*.c src/*.h "$source_dir/src/"
-    cp tests/*.c tests/*.sh "$source_dir/tests/"
+    cp tests/*.c tests/*.sh tests/session.py "$source_dir/tests/"
 }
 
 archive_source() {

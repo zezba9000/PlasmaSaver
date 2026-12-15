@@ -10,6 +10,6 @@ Homepage: https://github.com/zezba9000/PlasmaSaver
 Package: plasmasaver
 Architecture: any
 Depends: ${shlibs:Depends}, ${misc:Depends}, systemd, fontconfig
-Description: SDL3 screensavers and Control Center for KDE Plasma 6 on Wayland
- Animated light trails with an optional systemd user service that watches
- for idle time and respects Plasma's media and screen lock inhibitors.
+Description: SDL3 screensavers and Control Center for Wayland desktops
+ Three animated screensavers with an optional systemd user service that
+ watches for idle time and checks media playback on Plasma, GNOME and COSMIC.

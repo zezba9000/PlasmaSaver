@@ -1,8 +1,9 @@
 [Unit]
 Description=PlasmaSaver Wayland idle watcher
 PartOf=graphical-session.target
-After=plasma-core.target plasma-powerdevil.service
-ConditionEnvironment=WAYLAND_DISPLAY
+After=graphical-session-pre.target plasma-core.target plasma-powerdevil.service
+ConditionEnvironment=|WAYLAND_DISPLAY
+ConditionEnvironment=|XDG_SESSION_TYPE=wayland
 
 [Service]
 Type=exec
@@ -15,4 +16,4 @@ RestartPreventExitStatus=2
 TimeoutStopSec=5
 
 [Install]
-WantedBy=plasma-workspace.target
+WantedBy=graphical-session.target
