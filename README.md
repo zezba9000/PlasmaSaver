@@ -5,12 +5,48 @@ light leave twisting, translucent trails. The renderer uses SDL3 textures,
 additive blending and `SDL_RenderGeometry` with no graphics-API-specific code.
 It opens one fullscreen window and caps animation at 60 FPS.
 
-## Build and preview
+## Build from source
 
-On Fedora, install the build dependencies:
+Use a recent distribution with SDL3 **3.2 or newer**. SDL3 is a system
+dependency, not bundled. Automatic activation targets KDE Plasma 6 on
+Wayland with a systemd user session. Install the dependencies for **one**
+of the following distributions.
+
+### Fedora
 
 ```sh
 sudo dnf install gcc make pkgconf-pkg-config SDL3-devel wayland-devel wayland-protocols-devel systemd-devel
+```
+
+### Debian 13+ and Ubuntu 26.04 LTS
+
+```sh
+sudo apt update
+sudo apt install build-essential pkg-config libsdl3-dev libwayland-dev wayland-protocols libsystemd-dev
+```
+
+On Ubuntu, enable the Universe repository if `libsdl3-dev` is unavailable.
+Debian 12 and Ubuntu 24.04 do not ship it in their standard repositories.
+SDL2 development packages are not a substitute.
+
+### Arch Linux and derivatives
+
+```sh
+sudo pacman -Syu --needed base-devel sdl3 wayland wayland-protocols systemd systemd-libs
+```
+
+### openSUSE Tumbleweed
+
+```sh
+sudo zypper install gcc make pkg-config SDL3-devel wayland-devel wayland-protocols-devel systemd-devel
+```
+
+### Compile, test and preview
+
+From the repository root on any of the above distributions, as a normal user:
+
+```sh
+make
 make check
 ./build/plasmasaver --preview
 ```
@@ -19,7 +55,7 @@ Run `./build/plasmasaver` for fullscreen. Move the pointer, click, scroll,
 touch the screen or press a key to exit. Manual launches skip the idle and
 playback checks. `make check` also renders a frame without a display or GPU.
 
-## Install and remove
+## Install for your user (source or tarball)
 
 Run `./install.sh` as your desktop user **without sudo** from this checkout
 or an extracted release. It installs `~/.local/bin/plasmasaver`,
@@ -28,10 +64,72 @@ and starts the watcher. The unit starts with Plasma on subsequent logins.
 Run `./uninstall.sh` to stop and remove it. Settings and user-created overrides
 are preserved across uninstall and reinstall.
 
+## Native packages
+
+Use this **instead of** `./install.sh` for a system-wide installation. If
+switching from a per-user installation, run `./uninstall.sh` first so the
+old user unit does not override the packaged one.
+
+Build on the target distribution and architecture with the dependencies
+above. Each script builds a fresh copy of the working tree, runs the tests
+and writes the package to `dist/`. Run the scripts **without sudo**. Only
+the package manager needs root. If you already have a package, just run the
+install command with its filename.
+
+### Debian / Ubuntu (`.deb`)
+
+```sh
+sudo apt install debhelper dpkg-dev
+./packaging/deb.sh
+sudo apt install ./dist/plasmasaver_*.deb
+```
+
+### Fedora / openSUSE (`.rpm`)
+
+```sh
+sudo dnf install rpm-build tar gzip
+./packaging/rpm.sh
+sudo dnf install ./dist/plasmasaver-*.rpm
+```
+
+On openSUSE use `sudo zypper install` in place of `sudo dnf install` for
+both commands. Build a separate RPM on each distribution.
+
+### Arch Linux (`.pkg.tar.zst`)
+
+`makepkg` and the packaging tools are included in the Arch setup above.
+
+```sh
+./packaging/arch.sh
+sudo pacman -U ./dist/plasmasaver-*.pkg.tar.zst
+```
+
+### Enable or remove a native installation
+
+Native packages provide `plasmasaver` and a systemd **user** unit. Each
+desktop user who wants automatic activation runs the following without sudo:
+
+```sh
+systemctl --user daemon-reload
+systemctl --user enable --now plasmasaver.service
+```
+
+To remove it, run `systemctl --user disable --now plasmasaver.service`
+before removing `plasmasaver` with your package manager (`apt remove`,
+`dnf remove`, `zypper remove` or `pacman -R`).
+
 ## Settings
 
 Edit `~/.config/plasmasaver/config.ini` (or `$XDG_CONFIG_HOME/plasmasaver/config.ini`
-if set). The installer creates this file only if it doesn't already exist.
+if set). `./install.sh` creates it if missing. Native packages use the
+defaults until you create the file. To copy the template without overwriting
+an existing configuration:
+
+```sh
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/plasmasaver"
+mkdir -p "$config_dir"
+cp -n /usr/share/plasmasaver/config.ini "$config_dir/"
+```
 
 ```ini
 [General]
@@ -67,7 +165,7 @@ blocked and still idle. MPRIS doesn't reliably distinguish video from music,
 so audio playback can also suppress the saver. Players that neither inhibit
 idle nor report playback cannot be detected reliably.
 
-## Package
+## Build a per-user tarball
 
 `./publish.sh` rebuilds, runs the headless test and creates a local
 `dist/PlasmaSaver-linux-<architecture>.tar.gz`. It does not upload anything.

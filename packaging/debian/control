@@ -1,0 +1,15 @@
+Source: plasmasaver
+Section: x11
+Priority: optional
+Maintainer: PlasmaSaver contributors <zezba9000@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), pkg-config, libsdl3-dev (>= 3.2),
+ libwayland-dev, wayland-protocols, libsystemd-dev
+Rules-Requires-Root: no
+Homepage: https://github.com/zezba9000/PlasmaSaver
+
+Package: plasmasaver
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, systemd
+Description: SDL3 ribbon screensaver for KDE Plasma 6 on Wayland
+ Animated light trails with an optional systemd user service that watches
+ for idle time and respects Plasma's media and screen lock inhibitors.

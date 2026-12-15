@@ -42,7 +42,7 @@ int main(int argc, char **argv)
     // The watcher must be able to dismiss us even if the compositor has
     // stopped delivering frames to a hidden or locked surface.
     SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
-    SDL_SetAppMetadata("PlasmaSaver", "0.1.0", NULL);
+    SDL_SetAppMetadata("PlasmaSaver", PLASMASAVER_VERSION, NULL);
     SDL_Window *window = NULL;
     SDL_Renderer *renderer = NULL;
     SDL_Texture *texture = NULL;
