@@ -5,6 +5,43 @@ light leave twisting, translucent trails. The renderer uses SDL3 textures,
 additive blending and `SDL_RenderGeometry` with no graphics-API-specific code.
 It opens one fullscreen window and caps animation at 60 FPS.
 
+## Build all five packages with Podman
+
+Run `./publish-all.sh` from a Linux checkout with Bash, GNU tar and rootless
+Podman. You don't need a compiler, SDL headers or foreign package managers
+on the host. On Fedora:
+
+```sh
+sudo dnf install podman tar
+./publish-all.sh
+```
+
+Run the script **without sudo**. It builds in parallel for the host CPU
+architecture, using a single snapshot of the working tree including local
+edits. Each container runs the native package builder and headless tests.
+Packages are unsigned and local; nothing is installed on the host or uploaded.
+
+- `dist/fedora/` — Fedora 45 RPM
+- `dist/opensuse/` — openSUSE Tumbleweed RPM
+- `dist/debian/` — Debian 13 DEB
+- `dist/ubuntu/` — Ubuntu 26.04 DEB
+- `dist/arch/` — Arch Linux `.pkg.tar.zst`
+
+The first run downloads toolchains and needs several GB of free disk space.
+Podman keeps the builder images for reuse and removes the build containers.
+To build just one distribution or update the cached tools:
+
+```sh
+./publish-all.sh arch
+./publish-all.sh --refresh
+./publish-all.sh --refresh fedora
+```
+
+Use the directory names above as target names. If a build fails, see
+`build/publish-<target>.log`. Successful packages are kept; a failed target
+does not replace its previous package. After installing a package, follow
+[the user service instructions](#enable-or-remove-a-native-installation).
+
 ## Build from source
 
 Use a recent distribution with SDL3 **3.2 or newer**. SDL3 is a system
@@ -70,11 +107,12 @@ Use this **instead of** `./install.sh` for a system-wide installation. If
 switching from a per-user installation, run `./uninstall.sh` first so the
 old user unit does not override the packaged one.
 
-Build on the target distribution and architecture with the dependencies
-above. Each script builds a fresh copy of the working tree, runs the tests
-and writes the package to `dist/`. Run the scripts **without sudo**. Only
-the package manager needs root. If you already have a package, just run the
-install command with its filename.
+The scripts under `packaging/` run **on the target distribution** with the
+dependencies above. Use `./publish-all.sh` instead to build for other distros.
+Each native script builds a fresh copy of the working tree, runs the tests
+and writes the package directly to `dist/`. Run the scripts **without sudo**.
+If you already have a package, use just the install command with its actual
+path, for example `sudo dnf install ./dist/fedora/plasmasaver-*.rpm`.
 
 ### Debian / Ubuntu (`.deb`)
 
